@@ -1,55 +1,46 @@
-# Prerequisites
-*.d
+*~
+*.gz
+*.Z
+*.tar
+*.tgz
+*.bz2
+*.rej
+*.orig
+=*
+TAGS
+TODO
+AUTHORS
+copyr-*
+copying.*
+glibc-*
 
-# Object files
-*.o
-*.ko
-*.obj
-*.elf
+configparms
 
-# Linker output
-*.ilk
-*.map
-*.exp
+ieeetest
+regex
 
-# Precompiled Headers
-*.gch
-*.pch
+gpl2lgpl.sed
+distinfo
 
-# Libraries
-*.lib
-*.a
-*.la
-*.lo
+test-include
+analysis
+docs
+releases
 
-# Shared objects (inc. Windows DLLs)
-*.dll
-*.so
-*.so.*
-*.dylib
+libc.prj
+.libc.prcs_aux
+libc.proj
+.snprj
 
-# Executables
-*.exe
-*.out
-*.app
-*.i*86
-*.x86_64
-*.hex
+TODO.html
 
-# Debug files
-*.dSYM/
-*.su
-*.idb
-*.pdb
+autom4te*.cache
 
-# Kernel Module Compile Results
-*.mod*
-*.cmd
-.tmp_versions/
-modules.order
-Module.symvers
-Mkfile.old
-dkms.conf
+core
+.gdb_history
+.gdbinit
 
-# debug information files
-*.dwo
+/linuxthreads
+/linuxthreads_db
+/rtkaio
+*.pyc
