@@ -4,5 +4,13 @@ aarch64*)
 	machine=aarch64
 	mtls_descriptor=desc
 	mtls_traditional=trad
+	case "$os" in
+	gnu*)
+	  if test "$multi_arch" = yes; then
+	    as_fn_error $? "AArch64 GNU/Hurd does not support --enable-multi-arch" "$LINENO" 5
+	  fi
+	  multi_arch=no
+	  ;;
+	esac
 	;;
 esac

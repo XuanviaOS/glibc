@@ -18,8 +18,8 @@
 
 #include "test-pointer.h"
 
-#include <sys/ifunc.h>
 #include <sys/auxv.h>
+#include <sys/ifunc.h>
 #include <libc-pointer-arith.h>
 
 static ptrdiff_t

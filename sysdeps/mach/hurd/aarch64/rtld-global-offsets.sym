@@ -1,0 +1,5 @@
+#define SHARED 1
+#include <ldsodefs.h>
+
+GLRO_DL_HWCAP_OFFSET offsetof (struct rtld_global_ro, _dl_hwcap)
+GLRO_DL_HWCAP2_OFFSET offsetof (struct rtld_global_ro, _dl_hwcap2)

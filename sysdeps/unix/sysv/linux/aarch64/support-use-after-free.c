@@ -18,8 +18,8 @@
 
 #include "test-pointer.h"
 
-#include <sys/ifunc.h>
 #include <sys/auxv.h>
+#include <sys/ifunc.h>
 
 /* This version clears bits 59:56 (4 bits) to remove possible
    MTE tag from the pointer without trying to access memory

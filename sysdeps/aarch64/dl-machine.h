@@ -27,7 +27,9 @@
 #include <dl-static-tls.h>
 #include <dl-irel.h>
 #include <dl-machine-rel.h>
-#include <cpu-features.c>
+#ifdef __linux__
+# include <cpu-features.c>
+#endif
 
 /* Translate a processor specific dynamic tag to the index in l_info array.  */
 #define DT_AARCH64(x) (DT_AARCH64_##x - DT_LOPROC + DT_NUM)
@@ -130,7 +132,7 @@ dl_platform_init (void)
     /* Avoid an empty string which would disturb us.  */
     GLRO(dl_platform) = NULL;
 
-#ifdef SHARED
+#if defined SHARED && defined __linux__
   /* init_cpu_features has been called early from __libc_start_main in
      static executable.  */
   init_cpu_features (&GLRO(dl_aarch64_cpu_features));

@@ -1,11 +1,13 @@
 long-double-fcts = yes
 
 ifeq ($(subdir),elf)
+ifeq (,$(filter sysdeps/mach/hurd,$(config-sysdirs)))
 sysdep-dl-routines += \
   dl-bti \
   dl-gcs \
   dl-mte \
   # sysdep-dl-routines
+endif
 
 tests += \
   tst-audit26 \
@@ -84,11 +86,13 @@ sysdep_headers += \
   sys/ifunc.h \
   # sysdep_headers
 sysdep_routines += \
-  __alloc_gcs \
   __arm_za_disable \
   __mte_tag_region \
   __mte_tag_region_zero \
   # sysdep_routines
+
+ifeq (,$(filter sysdeps/mach/hurd,$(config-sysdirs)))
+sysdep_routines += __alloc_gcs
 
 tests += \
   tst-sme-jmp \
@@ -105,6 +109,7 @@ tests-internal += \
 
 $(objpfx)tst-sme-clone3: $(objpfx)clone3.o $(objpfx)__arm_za_disable.o
 $(objpfx)tst-sme-za-disable-fail: $(objpfx)__arm_za_disable.o
+endif
 endif
 
 ifeq ($(subdir),malloc)
