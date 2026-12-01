@@ -83,6 +83,7 @@ __waitid (idtype_t idtype, id_t id, siginfo_t *infop, int options)
 	 si_signo and si_pid members of the structure pointed to by infop
 	 shall be set to zero.  */
       infop->si_signo = 0;
+      infop->si_pid = 0;
       infop->si_code = 0;
       return 0;
     }

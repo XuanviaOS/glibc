@@ -336,6 +336,7 @@ endif
 # For bug 30341
 ifeq ($(subdir),posix)
 tests-unsupported += tst-spawn6
+tests += tst-hurd-waitid-nohang
 endif
 
 # For bug 30342
