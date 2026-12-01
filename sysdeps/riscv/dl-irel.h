@@ -24,7 +24,10 @@
 #include <unistd.h>
 #include <ldsodefs.h>
 #include <sysdep.h>
-#include <sys/hwprobe.h>
+#ifndef RISCV_IFUNC_HWPROBE
+# include <sys/hwprobe.h>
+# define RISCV_IFUNC_HWPROBE __riscv_hwprobe
+#endif
 
 #define ELF_MACHINE_IRELA	1
 
@@ -35,7 +38,7 @@ elf_ifunc_invoke (ElfW(Addr) addr)
   /* The third argument is a void pointer to preserve the extension
      flexibility.  */
   return ((ElfW(Addr) (*) (uint64_t, void *, void *)) (addr))
-	 (GLRO(dl_hwcap), __riscv_hwprobe, NULL);
+	 (GLRO(dl_hwcap), RISCV_IFUNC_HWPROBE, NULL);
 }
 
 static inline void
