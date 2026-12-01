@@ -22,6 +22,7 @@
 #include <mach/exception.h>
 #include <assert.h>
 #include <errno.h>
+#include <stdbool.h>
 #include "hurdfault.h"
 #include <sys/ucontext.h>
 #include <siginfo-from-detail.h>
@@ -66,6 +67,8 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
   void *sigsp;
   struct sigcontext *scp;
   stack_t saved_stack = ss->sigaltstack;
+  bool use_altstack = (action->sa_flags & SA_ONSTACK)
+                      && !(saved_stack.ss_flags & (SS_DISABLE | SS_ONSTACK));
   struct
     {
       union
@@ -121,12 +124,8 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
   if (! machine_get_basic_state (ss->thread, state))
     return NULL;
 
-  if ((action->sa_flags & SA_ONSTACK)
-      && !(ss->sigaltstack.ss_flags & (SS_DISABLE | SS_ONSTACK)))
-    {
-      sigsp = ss->sigaltstack.ss_sp + ss->sigaltstack.ss_size;
-      ss->sigaltstack.ss_flags |= SS_ONSTACK;
-    }
+  if (use_altstack)
+    sigsp = saved_stack.ss_sp + saved_stack.ss_size;
   else
     /* No red zone on aarch64-gnu.  */
     sigsp = (void *) state->basic.sp;
@@ -185,7 +184,7 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
 
       /* Set up the sigcontext from the current state of the thread.  */
 
-      scp->sc_onstack = (ss->sigaltstack.ss_flags & SS_ONSTACK) != 0;
+      scp->sc_onstack = (saved_stack.ss_flags & SS_ONSTACK) != 0;
 
       /* struct sigcontext is laid out so that starting at sc_x[0] mimics a
 	 struct aarch64_thread_state.  */
@@ -203,7 +202,7 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
 	  stackframe->posix.uctxp = &stackframe->ucontext;
 	  hurd_siginfo_from_detail (&stackframe->siginfo, signo, detail,
 				    state->basic.pc);
-          stackframe->ucontext.uc_stack = saved_stack;
+	  stackframe->ucontext.uc_stack = saved_stack;
 	}
       else
 	{
@@ -222,6 +221,9 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
 
       _hurdsig_end_catch_fault ();
     }
+
+  if (use_altstack)
+    ss->sigaltstack.ss_flags |= SS_ONSTACK;
 
   /* Modify the thread state to call the trampoline code on the new stack.  */
   state->basic.sp = (uintptr_t) sigsp;

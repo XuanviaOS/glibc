@@ -25,5 +25,6 @@ endif
 
 ifeq ($(subdir),signal)
 CFLAGS-sigreturn.c += -mgeneral-regs-only
+CFLAGS-tst-hurd-signal-context.c += -DTEST_HURD_ALTSTACK
 tests += tst-hurd-signal-context
 endif

@@ -44,6 +44,10 @@ __sigreturn (struct sigcontext *context)
   _hurd_userlink_unlink ((struct hurd_userlink *) (context + 1));
   ss->blocked = context->sc_mask;
   ss->intr_port = context->sc_intr_port;
+  if (context->sc_onstack)
+    ss->sigaltstack.ss_flags |= SS_ONSTACK;
+  else
+    ss->sigaltstack.ss_flags &= ~SS_ONSTACK;
 
   if (_hurd_sigstate_pending (ss) & ~ss->blocked)
     {
@@ -53,11 +57,6 @@ __sigreturn (struct sigcontext *context)
       _hurd_sigstate_lock (ss);
       ss->context = NULL;
     }
-
-  if (context->sc_onstack)
-    ss->sigaltstack.ss_flags |= SS_ONSTACK;
-  else
-    ss->sigaltstack.ss_flags &= ~SS_ONSTACK;
 
   uintptr_t stack = ALIGN_DOWN (context->sc_sp - sizeof (*context), 16);
   memmove ((void *) stack, context, sizeof (*context));

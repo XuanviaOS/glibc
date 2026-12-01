@@ -83,6 +83,10 @@ __sigreturn (struct sigcontext *scp)
   /* Restore the set of blocked signals, and the intr_port slot.  */
   ss->blocked = scp->sc_mask;
   ss->intr_port = scp->sc_intr_port;
+  if (scp->sc_onstack)
+    ss->sigaltstack.ss_flags |= SS_ONSTACK;
+  else
+    ss->sigaltstack.ss_flags &= ~SS_ONSTACK;
 
   /* Check for pending signals that were blocked by the old set.  */
   if (_hurd_sigstate_pending (ss) & ~ss->blocked)
@@ -100,9 +104,6 @@ __sigreturn (struct sigcontext *scp)
       _hurd_sigstate_lock (ss);
       ss->context = NULL;
     }
-
-  if (scp->sc_onstack)
-    ss->sigaltstack.ss_flags &= ~SS_ONSTACK;
 
   /* Copy the signal context onto the user's stack, to be able to release the
      altstack (by unlocking sigstate).  Note that unless an altstack is used,
