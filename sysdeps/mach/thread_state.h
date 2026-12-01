@@ -73,9 +73,10 @@ machine_get_state (thread_t thread, struct machine_thread_all_state *state,
     {
       /* No one asked about this flavor of state before; fetch the state
 	 directly from the kernel into the sigcontext.  */
-      mach_msg_type_number_t got = (size / sizeof (int));
+      mach_msg_type_number_t count = size / sizeof (natural_t);
+      mach_msg_type_number_t got = count;
       return (! __thread_get_state (thread, flavor, (thread_state_t) scpptr, &got)
-	      && got == (size / sizeof (int)));
+	      && got == count);
     }
 }
 
