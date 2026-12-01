@@ -19,8 +19,11 @@
 #ifndef _DL_MACHINE_REJECT_PHDR_H
 #define _DL_MACHINE_REJECT_PHDR_H 1
 
+#include <not-cancel.h>
 #include <unistd.h>
-#include <sys/prctl.h>
+#ifdef __linux__
+# include <sys/prctl.h>
+#endif
 
 #if defined PR_GET_FP_MODE && defined PR_SET_FP_MODE
 # define HAVE_PRCTL_FP_MODE 1
@@ -209,8 +212,8 @@ elf_machine_reject_phdr_p (const struct dl_machine_phdr_info *info,
       if (ph->p_filesz < size)
 	REJECT ("   contains malformed PT_MIPS_ABIFLAGS\n");
 
-      __lseek (fd, ph->p_offset, SEEK_SET);
-      if (__libc_read (fd, (void *) &mips_abiflags, size) != size)
+
+      if (__pread64_nocancel (fd, &mips_abiflags, size, ph->p_offset) != size)
 	REJECT ("   unable to read PT_MIPS_ABIFLAGS\n");
 
       if (__glibc_unlikely (mips_abiflags.flags2 != 0))

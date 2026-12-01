@@ -1,0 +1,22 @@
+#include <stddef.h>
+#include <mach/machine/thread_status.h>
+
+--
+
+HURD_MIPS_STATE_SIZE sizeof (struct mips64el_thread_state)
+HURD_MIPS_STATE_FLAVOR MIPS64EL_THREAD_STATE
+HURD_MIPS_STATE_COUNT MIPS64EL_THREAD_STATE_COUNT
+HURD_MIPS_STATE_R16 offsetof (struct mips64el_thread_state, x[16])
+HURD_MIPS_STATE_R17 offsetof (struct mips64el_thread_state, x[17])
+HURD_MIPS_STATE_R18 offsetof (struct mips64el_thread_state, x[18])
+HURD_MIPS_STATE_R19 offsetof (struct mips64el_thread_state, x[19])
+HURD_MIPS_STATE_R20 offsetof (struct mips64el_thread_state, x[20])
+HURD_MIPS_STATE_R21 offsetof (struct mips64el_thread_state, x[21])
+HURD_MIPS_STATE_R22 offsetof (struct mips64el_thread_state, x[22])
+HURD_MIPS_STATE_R23 offsetof (struct mips64el_thread_state, x[23])
+HURD_MIPS_STATE_GP offsetof (struct mips64el_thread_state, x[28])
+HURD_MIPS_STATE_SP offsetof (struct mips64el_thread_state, x[29])
+HURD_MIPS_STATE_FP offsetof (struct mips64el_thread_state, x[30])
+HURD_MIPS_STATE_RA offsetof (struct mips64el_thread_state, x[31])
+HURD_MIPS_STATE_PC offsetof (struct mips64el_thread_state, pc)
+HURD_MIPS_STATE_TP offsetof (struct mips64el_thread_state, userlocal)
