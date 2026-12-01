@@ -18,10 +18,8 @@
 
 #include <hurd.h>
 #include <thread_state.h>
-#include <jmpbuf-unwind.h>
+#include <hurd-jmpbuf-unwind.h>
 #include <assert.h>
-#include <stdint.h>
-#include <pointer_guard.h>
 
 /* _hurd_setup_sighandler puts a link on the `active resources' chain so that
    _longjmp_unwind will call this function with the `struct sigcontext *'
@@ -69,17 +67,11 @@ _hurdsig_longjmp_from_handler (void *data, jmp_buf env, int val)
 
       struct hurd_userlink *link;
 
-      inline uintptr_t demangle_ptr (uintptr_t x)
-	{
-	  PTR_DEMANGLE (x);
-	  return x;
-	}
-
       /* Continue _longjmp_unwind's job of running the unwind
 	 forms for frames being unwound, since we will not
 	 return to its loop like this one, which called us.  */
       for (link = ss->active_resources;
-	   link && _JMPBUF_UNWINDS (env[0].__jmpbuf, link, demangle_ptr);
+	   link && hurd_jmpbuf_unwinds (env[0].__jmpbuf, link, &ss->sigaltstack);
 	   link = link->thread.next)
 	if (_hurd_userlink_unlink (link))
 	  {

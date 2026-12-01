@@ -16,24 +16,11 @@
    License along with the GNU C Library; if not, see
    <https://www.gnu.org/licenses/>.  */
 
-#include <jmpbuf-unwind.h>
+#include <hurd-jmpbuf-unwind.h>
 #include <hurd/userlink.h>
 #include <hurd/signal.h>
 #include <hurd/sigpreempt.h>
 #include <assert.h>
-#include <stdint.h>
-#include <pointer_guard.h>
-
-#ifndef _JMPBUF_UNWINDS
-#error "<jmpbuf-unwind.h> fails to define _JMPBUF_UNWINDS"
-#endif
-
-static inline uintptr_t
-demangle_ptr (uintptr_t x)
-{
-  PTR_DEMANGLE (x);
-  return x;
-}
 
 /* This function is called by `longjmp' (with its arguments) to restore
    active resources to a sane state before the frames code using them are
@@ -53,7 +40,8 @@ _longjmp_unwind (jmp_buf env, int val)
 
   /* Remove local signal preemptors being unwound past.  */
   while (ss->preemptors
-	 && _JMPBUF_UNWINDS (env[0].__jmpbuf, ss->preemptors, demangle_ptr))
+	 && hurd_jmpbuf_unwinds (env[0].__jmpbuf, ss->preemptors,
+				 &ss->sigaltstack))
     ss->preemptors = ss->preemptors->next;
 
   __spin_unlock (&ss->lock);
@@ -63,7 +51,7 @@ _longjmp_unwind (jmp_buf env, int val)
      in stack frames being unwound by this jump.  */
 
   for (link = ss->active_resources;
-       link && _JMPBUF_UNWINDS (env[0].__jmpbuf, link, demangle_ptr);
+       link && hurd_jmpbuf_unwinds (env[0].__jmpbuf, link, &ss->sigaltstack);
        link = link->thread.next)
     /* Remove this link from the resource's users list,
        since the frame using the resource is being unwound.
