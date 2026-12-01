@@ -9,6 +9,7 @@
 #include <string.h>
 #include "hurdfault.h"
 #include <intr-msg.h>
+#include <siginfo-from-detail.h>
 
 struct signal_frame
 {
@@ -115,24 +116,23 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss,
 
   frame->handler = handler;
   frame->siginfo = (action->sa_flags & SA_SIGINFO) != 0;
-  frame->info = (siginfo_t) { .si_signo = signo, .si_code = detail->code,
-                             .si_errno = detail->error };
   if (frame->siginfo)
     {
-      frame->info.si_pid = -1;
-      frame->info.si_uid = -1;
-      frame->info.si_addr = (void *) (uintptr_t) (detail->exc == EXC_BAD_ACCESS
-                            ? detail->exc_subcode : state->basic.PC);
+      hurd_siginfo_from_detail (&frame->info, signo, detail, state->basic.PC);
       frame->user_context.uc_flags = 0;
       frame->user_context.uc_link = NULL;
       frame->user_context.uc_stack = ss->sigaltstack;
     }
-  else if (detail->exc != 0)
+  else
     {
-      int legacy_signo;
-      _hurd_exception2signal_legacy (detail, &legacy_signo);
-      assert (legacy_signo == signo);
-      frame->info.si_code = detail->code;
+      if (detail->exc != 0)
+	{
+	  int legacy_signo;
+	  _hurd_exception2signal_legacy (detail, &legacy_signo);
+	  assert (legacy_signo == signo);
+	}
+      frame->info.si_signo = signo;
+      frame->info.si_code = detail->exc == 0 ? 0 : detail->code;
     }
 
   frame->reply = NULL;

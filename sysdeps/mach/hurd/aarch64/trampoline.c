@@ -24,51 +24,34 @@
 #include <errno.h>
 #include "hurdfault.h"
 #include <sys/ucontext.h>
+#include <siginfo-from-detail.h>
 
-
-/* Fill in a siginfo_t structure for SA_SIGINFO-enabled handlers.  */
-static void fill_siginfo (siginfo_t *si, int signo,
-			  const struct hurd_signal_detail *detail,
-			  const struct machine_thread_all_state *state)
+static __attribute_used__ __attribute__ ((noreturn)) void
+siginfo_trampoline (int signo, siginfo_t *info, ucontext_t *uc,
+		    struct sigcontext *sc, __sighandler_t handler)
 {
-  si->si_signo = signo;
-  si->si_errno = detail->error;
-  si->si_code = detail->code;
-
-  /* XXX We would need a protocol change for sig_post to include
-   * this information.  */
-  si->si_pid = -1;
-  si->si_uid = -1;
-
-  /* Address of the faulting instruction or memory access.  */
-  if (detail->exc == EXC_BAD_ACCESS)
-    si->si_addr = (void *) detail->exc_subcode;
-  else
-    si->si_addr = (void *) state->basic.pc;
-
-  /* XXX On SIGCHLD, this should be the exit status of the child
-   * process.  We would need a protocol change for the proc server
-   * to send this information along with the signal.  */
-  si->si_status = 0;
-
-  si->si_band = 0;              /* SIGPOLL is not supported yet.  */
-  si->si_value.sival_int = 0;   /* sigqueue() is not supported yet.  */
-}
-
-/* Fill in a ucontext_t structure SA_SIGINFO-enabled handlers.  */
-static void fill_ucontext (ucontext_t *uc, const struct sigcontext *sc)
-{
+  _Static_assert (sizeof (gregset_t) == sizeof (struct aarch64_thread_state),
+		  "ucontext general register layout mismatch");
+  _Static_assert (sizeof (fpregset_t) == sizeof (struct aarch64_float_state),
+		  "ucontext floating-point register layout mismatch");
   uc->uc_flags = 0;
   uc->uc_link = NULL;
   uc->uc_sigmask = sc->sc_mask;
-  uc->uc_stack.ss_sp = (__ptr_t) sc->sc_sp;
-  uc->uc_stack.ss_size = 0;
-  uc->uc_stack.ss_flags = 0;
 
   memcpy (&uc->uc_mcontext.gregs, &sc->sc_aarch64_thread_state,
 	  sizeof (struct aarch64_thread_state));
   memcpy (&uc->uc_mcontext.fpregs, &sc->sc_aarch64_float_state,
 	  sizeof (struct aarch64_float_state));
+
+  ((void (*) (int, siginfo_t *, void *)) handler) (signo, info, uc);
+
+  memcpy (&sc->sc_aarch64_thread_state, &uc->uc_mcontext.gregs,
+	  sizeof (struct aarch64_thread_state));
+  memcpy (&sc->sc_aarch64_float_state, &uc->uc_mcontext.fpregs,
+	  sizeof (struct aarch64_float_state));
+  sc->sc_mask = uc->uc_sigmask & ~_SIG_CANT_MASK;
+  __sigreturn (sc);
+  __builtin_trap ();
 }
 
 struct sigcontext *
@@ -82,6 +65,7 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
   void rpc_wait_trampoline (void) attribute_hidden;
   void *sigsp;
   struct sigcontext *scp;
+  stack_t saved_stack = ss->sigaltstack;
   struct
     {
       union
@@ -131,13 +115,14 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
 		  sizeof (state->fpu));
 	  state->set |= (1 << AARCH64_THREAD_STATE) | (1 << AARCH64_FLOAT_STATE);
 	}
+      _hurdsig_end_catch_fault ();
     }
 
   if (! machine_get_basic_state (ss->thread, state))
     return NULL;
 
   if ((action->sa_flags & SA_ONSTACK)
-      && !(ss->sigaltstack.ss_flags & (SS_DISABLE|SS_ONSTACK)))
+      && !(ss->sigaltstack.ss_flags & (SS_DISABLE | SS_ONSTACK)))
     {
       sigsp = ss->sigaltstack.ss_sp + ss->sigaltstack.ss_size;
       ss->sigaltstack.ss_flags |= SS_ONSTACK;
@@ -157,18 +142,30 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
 		  "trampoline expects no extra padding between "
 		  "_pad and ctx");
 
-  if (_hurdsig_catch_memory_fault (stackframe))
+  if (_hurdsig_catch_fault (__sigmask (SIGSEGV) | __sigmask (SIGBUS),
+                           stackframe, stackframe + 1))
     {
       /* We got a fault trying to write the stack frame.
 	 We cannot set up the signal handler.
 	 Returning NULL tells our caller, who will nuke us with a SIGILL.  */
+      _hurdsig_end_catch_fault ();
       return NULL;
     }
   else
     {
-      int ok;
-
       extern void _hurdsig_longjmp_from_handler (void *, jmp_buf, int);
+
+      scp = &stackframe->ctx;
+      _Static_assert (offsetof (struct sigcontext, sc_aarch64_float_state)
+		      % __alignof__ (struct aarch64_float_state) == 0,
+		      "sc_aarch64_float_state layout mismatch");
+      if (!machine_get_state (ss->thread, state, AARCH64_FLOAT_STATE,
+			      &state->fpu, &scp->sc_aarch64_float_state,
+			      sizeof (state->fpu)))
+	{
+	  _hurdsig_end_catch_fault ();
+	  return NULL;
+	}
 
       /* Add a link to the thread's active-resources list.  We mark this as
 	 the only user of the "resource", so the cleanup function will be
@@ -188,8 +185,7 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
 
       /* Set up the sigcontext from the current state of the thread.  */
 
-      scp = &stackframe->ctx;
-      scp->sc_onstack = ss->sigaltstack.ss_flags & SS_ONSTACK ? 1 : 0;
+      scp->sc_onstack = (ss->sigaltstack.ss_flags & SS_ONSTACK) != 0;
 
       /* struct sigcontext is laid out so that starting at sc_x[0] mimics a
 	 struct aarch64_thread_state.  */
@@ -199,23 +195,15 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
       memcpy (&scp->sc_aarch64_thread_state,
 	      &state->basic, sizeof (state->basic));
 
-      /* struct sigcontext is laid out so that starting at sc_v[0] mimics a
-	 struct aarch64_float_state.  */
-      _Static_assert (offsetof (struct sigcontext, sc_aarch64_float_state)
-		      % __alignof__ (struct aarch64_float_state) == 0,
-		      "sc_aarch64_float_state layout mismatch");
-      ok = machine_get_state (ss->thread, state, AARCH64_FLOAT_STATE,
-			      &state->fpu, &scp->sc_aarch64_float_state,
-			      sizeof (state->fpu));
-
       /* Set up the arguments for the signal handler.  */
       stackframe->signo = signo;
       if (action->sa_flags & SA_SIGINFO)
 	{
 	  stackframe->posix.siginfop = &stackframe->siginfo;
 	  stackframe->posix.uctxp = &stackframe->ucontext;
-	  fill_siginfo (&stackframe->siginfo, signo, detail, state);
-	  fill_ucontext (&stackframe->ucontext, scp);
+	  hurd_siginfo_from_detail (&stackframe->siginfo, signo, detail,
+				    state->basic.pc);
+          stackframe->ucontext.uc_stack = saved_stack;
 	}
       else
 	{
@@ -233,9 +221,6 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
 	}
 
       _hurdsig_end_catch_fault ();
-
-      if (!ok)
-	return NULL;
     }
 
   /* Modify the thread state to call the trampoline code on the new stack.  */
@@ -275,6 +260,7 @@ _hurd_setup_sighandler (struct hurd_sigstate *ss, const struct sigaction *action
 
   /* We pass the handler function to the trampoline code in x20.  */
   state->basic.x[20] = (uintptr_t) handler;
+  state->basic.x[22] = (action->sa_flags & SA_SIGINFO) != 0;
 
   /* Clear pstate, notably reset BTYPE to 0.  */
   state->basic.cpsr = 0;
@@ -314,6 +300,7 @@ asm ("rpc_wait_trampoline:\n"
      */
      "ldp x0, x1, [sp], #16\n"
      "ldr x2, [sp], #16\n"
+     "cbnz x22, 1f\n"
      /* Call handler (signo, sigcode, scp).  Note that this is an indirect
         call not using x16/x17, so this requires the signal handler to start
         with a proper "bti c" marker.  */
@@ -322,4 +309,7 @@ asm ("rpc_wait_trampoline:\n"
         the stack.  If __sigreturn () fails, we're in trouble.  */
      "mov x0, sp\n"
      "bl __sigreturn\n"
-     "udf #0xdead");
+     "udf #0xdead\n"
+     "1: mov x3, sp\n"
+     "mov x4, x20\n"
+     "b siginfo_trampoline");
