@@ -51,6 +51,7 @@
    SUCH DAMAGE.*/
 
 #include <libc-lock.h>
+#include <single-thread.h>
 #include <sys/single_threaded.h>
 #include <limits.h>
 #include <stddef.h>

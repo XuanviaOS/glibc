@@ -22,6 +22,7 @@
 #include <malloc/malloc-internal.h>
 #include <nss/nss_database.h>
 #include <register-atfork.h>
+#include <single-thread.h>
 #include <stdio-lock.h>
 #include <sys/single_threaded.h>
 #include <unwind-link.h>

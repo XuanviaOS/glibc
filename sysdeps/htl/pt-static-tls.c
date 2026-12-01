@@ -28,7 +28,7 @@ init_one_static_tls (tcbhead_t *curp, struct link_map *map)
 # if TLS_TCB_AT_TP
   void *dest = (char *) curp - map->l_tls_offset;
 # elif TLS_DTV_AT_TP
-  void *dest = (char *) curp + map->l_tls_offset + TLS_PRE_TCB_SIZE;
+  void *dest = (char *) curp + map->l_tls_offset;
 # else
 #  error "Either TLS_TCB_AT_TP or TLS_DTV_AT_TP must be defined"
 # endif
@@ -46,7 +46,12 @@ _dl_init_static_tls (struct link_map *map)
 
   if (!GL (dl_pthread_num_threads))
     {
+#if TLS_DTV_AT_TP
+      tcbhead_t *tcb = (void *) ((char *) THREAD_SELF + TLS_PRE_TCB_SIZE);
+      init_one_static_tls (tcb, map);
+#else
       init_one_static_tls (THREAD_SELF, map);
+#endif
       return;
     }
 

@@ -167,6 +167,8 @@ libhurduser-link.so-no-z-defs = yes
 
 # And get them into the libc.so ldscript.
 $(inst_libdir)/libc.so: $(rpcuserlibs)
+libc-ldscript-shared-libs = $(slibdir)/libmachuser.so$(libmachuser.so-version) \
+			    $(slibdir)/libhurduser.so$(libhurduser.so-version)
 
 # The RPC stubs from these libraries are needed in building the dynamic
 # linker, too.  It must be self-contained, so we link the needed PIC

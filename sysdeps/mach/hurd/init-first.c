@@ -30,6 +30,7 @@
 #include <fpu_control.h>
 #include <libc-diag.h>
 #include <libc-internal.h>
+#include <elf-initfini.h>
 
 extern void __mach_init (void);
 extern void __init_misc (int, char **, char **);
@@ -58,6 +59,9 @@ DEFINE_HOOK (_hurd_preinit_hook, (void));
 
 /* We call this once the Hurd magic is all set up and we are ready to be a
    Posixoid program.  This does the same things the generic version does.  */
+#if defined SHARED && !ELF_INITFINI
+__attribute__ ((constructor))
+#endif
 static void
 posixland_init (int argc, char **argv, char **envp)
 {
@@ -185,6 +189,7 @@ _dl_init_first (void *data)
   init (data);
 }
 
+#if ELF_INITFINI
 /* The regular posixland initialization is what goes into libc's
    normal initializer.  */
 /* NOTE!  The linker notices the magical name `_init' and sets the DT_INIT
@@ -192,6 +197,7 @@ _dl_init_first (void *data)
    for this function to be in the `.init' section, but the symbol name is
    the only thing that really matters!!  */
 strong_alias (posixland_init, _init);
+#endif
 
 void
 __libc_init_first (int argc, char **argv, char **envp)

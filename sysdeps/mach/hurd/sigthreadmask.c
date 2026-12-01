@@ -19,6 +19,7 @@
 #include <signal.h>
 #include <hurd.h>
 #include <hurd/signal.h>
+#include <assert.h>
 #include <hurd/msg.h>
 
 /* If SET is not NULL, modify the current set of blocked signals in SS

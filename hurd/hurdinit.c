@@ -124,13 +124,13 @@ libc_hidden_def (_hurd_init)
 void
 _hurd_libc_proc_init (char **argv)
 {
+  /* Bootstrap servers can start the signal thread later, after obtaining
+     their proc port.  Initialize libpthread even without an init port array.  */
+  if (__pthread_initialize_minimal != NULL)
+    __pthread_initialize_minimal ();
+
   if (_hurd_portarray)
     {
-      /* We will start the signal thread, so we need to initialize libpthread
-       * if linked in.  */
-      if (__pthread_initialize_minimal != NULL)
-	__pthread_initialize_minimal ();
-
       /* Tell the proc server we exist, if it does.  */
       if (_hurd_portarray[INIT_PORT_PROC] != MACH_PORT_NULL)
 	_hurd_new_proc_init (argv, _hurd_intarray, _hurd_intarraysize);
