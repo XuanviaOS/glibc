@@ -14,6 +14,10 @@ abi-lp64s-condition	:= __WORDSIZE == 64 && defined __loongarch_soft_float
 abi-lp64d-condition	:= __WORDSIZE == 64 && defined __loongarch_double_float
 
 ifeq ($(subdir),elf)
+sysdep-dl-routines += \
+  dl-get-cpu-features \
+  # sysdep-dl-routines
+
 # The PMD transparent huge page size depends of the page size:
 # *  4KB ->   2MB
 # * 16KB ->  32MB

@@ -19,6 +19,7 @@
    <https://www.gnu.org/licenses/>.  */
 
 #include <sysdep.h>
+#include <sys/asm.h>
 #include <tls.h>
 #include "tlsdesc.h"
 
@@ -61,7 +62,7 @@ _dl_tlsdesc_undefweak:
 
 #ifdef SHARED
 
-#ifndef __loongarch_soft_float
+#if defined __linux__ && !defined __loongarch_soft_float
 
 #define USE_LASX
 #define _dl_tlsdesc_dynamic _dl_tlsdesc_dynamic_lasx
@@ -97,7 +98,7 @@ _dl_tlsdesc_undefweak:
 #undef Lret
 #undef Lslow
 
-#endif /* #ifndef __loongarch_soft_float */
+#endif
 
 #include "dl-tlsdesc-dynamic.h"
 

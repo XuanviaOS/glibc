@@ -44,6 +44,14 @@ loongarch*)
     base_machine=loongarch
     mtls_descriptor=desc
     mtls_traditional=trad
+    case "$os" in
+    gnu*)
+      if test "$multi_arch" = yes; then
+	AC_MSG_ERROR([LoongArch GNU/Hurd does not support --enable-multi-arch])
+      fi
+      multi_arch=no
+      ;;
+    esac
     ;;
 esac
 

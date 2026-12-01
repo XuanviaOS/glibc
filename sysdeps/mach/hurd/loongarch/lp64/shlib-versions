@@ -1,0 +1,2 @@
+DEFAULT			GLIBC_2.45
+ld=ld-loongarch64.so.1

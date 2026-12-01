@@ -19,7 +19,7 @@
 #include <sysdep.h>
 #include <sys/asm.h>
 
-#if !defined __loongarch_soft_float
+#if defined __linux__ && !defined __loongarch_soft_float
 #define USE_LASX
 #define _dl_runtime_resolve _dl_runtime_resolve_lasx
 #define _dl_runtime_profile _dl_runtime_profile_lasx

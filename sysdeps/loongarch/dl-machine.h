@@ -24,13 +24,16 @@
 
 #include <entry.h>
 #include <elf/elf.h>
+#include <sysdep.h>
 #include <sys/asm.h>
 #include <dl-tlsdesc.h>
 #include <dl-static-tls.h>
 #include <dl-irel.h>
 #include <dl-machine-rel.h>
 
-#include <cpu-features.c>
+#ifdef __linux__
+# include <cpu-features.c>
+#endif
 
 #ifndef _RTLD_PROLOGUE
 # define _RTLD_PROLOGUE(entry)					\
@@ -65,7 +68,7 @@ dl_platform_init (void)
     /* Avoid an empty string which would disturb us.  */
     GLRO(dl_platform) = NULL;
 
-#ifdef SHARED
+#if defined SHARED && defined __linux__
   /* init_cpu_features has been called early from __libc_start_main in
      static executable.  */
   init_cpu_features (&GLRO(dl_larch_cpu_features));
@@ -100,6 +103,13 @@ static inline ElfW (Addr) elf_machine_dynamic (void)
 
 #define STRINGXP(X) __STRING (X)
 
+#ifdef __GNU__
+# define LOONGARCH_RTLD_START_USER \
+  ".globl _dl_start_user\n.hidden _dl_start_user\n_dl_start_user:\n"
+#else
+# define LOONGARCH_RTLD_START_USER ""
+#endif
+
 /* Initial entry point code for the dynamic linker.
    The C function `_dl_start' is the real entry point;
    its return value is the user program's entry point.  */
@@ -110,7 +120,8 @@ static inline ElfW (Addr) elf_machine_dynamic (void)
 	.cfi_label .Ldummy   \n\
 	" CFI_UNDEFINED (1) "   \n\
 	or	$a0, $sp, $zero   \n\
-	bl	_dl_start   \n\
+	bl	_dl_start   \n" \
+	LOONGARCH_RTLD_START_USER "\
 	# Stash user entry point in s0.   \n\
 	or	$s0, $a0, $zero   \n\
 	# Load the original argument count.   \n\
@@ -232,7 +243,7 @@ elf_machine_rela (struct link_map *map, struct r_scope_elem *scope[],
 	      {
 		td->arg = _dl_make_tlsdesc_dynamic (sym_map,
 			      sym->st_value + reloc->r_addend);
-# ifndef __loongarch_soft_float
+# if defined __linux__ && !defined __loongarch_soft_float
 		if (RTLD_SUPPORT_LASX)
 		  td->entry = _dl_tlsdesc_dynamic_lasx;
 		else if (RTLD_SUPPORT_LSX)
@@ -355,7 +366,7 @@ elf_machine_runtime_setup (struct link_map *l, struct r_scope_elem *scope[],
   /* If using PLTs, fill in the first two entries of .got.plt.  */
   if (l->l_info[DT_JMPREL])
     {
-#if !defined __loongarch_soft_float
+#if defined __linux__ && !defined __loongarch_soft_float
       extern void _dl_runtime_resolve_lasx (void) attribute_hidden;
       extern void _dl_runtime_resolve_lsx (void) attribute_hidden;
       extern void _dl_runtime_profile_lasx (void) attribute_hidden;
@@ -375,7 +386,7 @@ elf_machine_runtime_setup (struct link_map *l, struct r_scope_elem *scope[],
 #ifdef SHARED
       if (profile != 0)
 	{
-#if !defined __loongarch_soft_float
+#if defined __linux__ && !defined __loongarch_soft_float
 	  if (RTLD_SUPPORT_LASX)
 	    gotplt[0] = (ElfW(Addr)) &_dl_runtime_profile_lasx;
 	  else if (RTLD_SUPPORT_LSX)
@@ -396,7 +407,7 @@ elf_machine_runtime_setup (struct link_map *l, struct r_scope_elem *scope[],
 	  /* This function will get called to fix up the GOT entry
 	     indicated by the offset on the stack, and then jump to
 	     the resolved address.  */
-#if !defined __loongarch_soft_float
+#if defined __linux__ && !defined __loongarch_soft_float
 	  if (RTLD_SUPPORT_LASX)
 	    gotplt[0] = (ElfW(Addr)) &_dl_runtime_resolve_lasx;
 	  else if (RTLD_SUPPORT_LSX)

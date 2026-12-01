@@ -1,6 +1,7 @@
 ifeq ($(subdir),misc)
 sysdep_headers += \
   sys/asm.h \
+  sys/regdef.h \
   # sysdep_headers
 
 tests += \
@@ -45,10 +46,6 @@ gen-as-const-headers += \
 endif
 
 ifeq ($(subdir),elf)
-sysdep-dl-routines += \
-  dl-get-cpu-features \
-  # sysdep-dl-routines
-
 # Disable the compiler from using LSX for TLS descriptor tests, or storing into
 # 16B TLS variable may clobber FP/vector registers and prevent us from checking
 # their contents.

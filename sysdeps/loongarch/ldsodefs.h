@@ -20,7 +20,9 @@
 #define _LOONGARCH_LDSODEFS_H 1
 
 #include <elf.h>
-#include <cpu-features.h>
+#ifdef __linux__
+# include <cpu-features.h>
+#endif
 
 struct La_loongarch_regs;
 struct La_loongarch_retval;

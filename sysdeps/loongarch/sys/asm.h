@@ -20,7 +20,16 @@
 #define _SYS_ASM_H
 
 #include <sys/regdef.h>
-#include <sysdeps/generic/sysdep.h>
+#ifdef _LIBC
+# include <sysdeps/generic/sysdep.h>
+#elif defined __ASSEMBLER__
+# ifndef cfi_startproc
+#  define cfi_startproc .cfi_startproc
+# endif
+# ifndef cfi_endproc
+#  define cfi_endproc .cfi_endproc
+# endif
+#endif
 
 /* Macros to handle different pointer/register sizes for 32/64-bit code.  */
 #if __loongarch_grlen == 64

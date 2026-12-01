@@ -45,7 +45,7 @@
 #  define PTR_DEMANGLE2(dst, src, guard, tmp) \
 	rotri.d	  tmp, src, 17; \
 	xor	  dst, tmp, guard;
-# elif __loongarch_grlen == 32 /* __loongarch_grlen == 64 */
+# elif __loongarch_grlen == 32
 #  define PTR_MANGLE2(dst, src, guard, tmp) \
 	xor	  tmp, src, guard; \
 	slli.w	  dst, tmp, 9; \
@@ -56,7 +56,7 @@
 	slli.w	  src, src, 23; \
 	or	  tmp, tmp, src; \
 	xor	  dst, tmp, guard;
-# endif /* __loongarch_grlen == 64 */
+# endif
 
 #endif
 
