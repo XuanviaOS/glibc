@@ -380,8 +380,20 @@ AC_PREPROC_IFELSE([AC_LANG_PROGRAM([[]], [[
 AC_ARG_ENABLE([cet],
 	      AS_HELP_STRING([--enable-cet],
 			     [enable Intel Control-flow Enforcement Technology (CET), x86 only]),
-	      [enable_cet=$enableval],
-	      [enable_cet=$libc_cv_compiler_default_cet])
+	      [enable_cet=$enableval])
+
+case "$host_cpu-$host_os" in
+  x86_64-gnu-gnu*)
+    if test "${enable_cet-no}" != no; then
+      AC_MSG_ERROR([CET is not supported on x86-64 GNU/Hurd])
+    fi
+    enable_cet=no
+    CPPFLAGS="$CPPFLAGS -fcf-protection=none"
+    ;;
+  *)
+    enable_cet=${enable_cet-$libc_cv_compiler_default_cet}
+    ;;
+esac
 
 AC_ARG_ENABLE([scv],
 	      AS_HELP_STRING([--disable-scv],
