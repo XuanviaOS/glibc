@@ -209,6 +209,9 @@ __libc_init_first (int argc, char **argv, char **envp)
 
 strong_alias (posixland_init, __libc_init_first);
 
+static void __attribute__ ((noinline, noreturn))
+setup_hurd_startup (void **argptr, void *caller);
+
 /* XXX This is all a crock and I am not happy with it.
    This poorly-named function is called by static-start.S,
    which should not exist at all.  */
@@ -228,7 +231,19 @@ _hurd_stack_setup (void **argptr)
      this may not be a valid pointer in case we're supposed to receive the
      arguments from the exec server, so we can not dereference it yet.  */
 
-  void *caller = RETURN_ADDRESS (0);
+#if ENABLE_STATIC_PIE
+  extern const ElfW(Ehdr) __ehdr_start attribute_hidden;
+  _dl_phdr = (const void *) &__ehdr_start + __ehdr_start.e_phoff;
+  _dl_phnum = __ehdr_start.e_phnum;
+  _dl_relocate_static_pie ();
+#endif
+
+  setup_hurd_startup (argptr, RETURN_ADDRESS (0));
+}
+
+static void
+setup_hurd_startup (void **argptr, void *caller)
+{
   /* Init the essential things.  */
   first_init ();
 

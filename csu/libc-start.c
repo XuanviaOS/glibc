@@ -206,6 +206,10 @@ call_fini (void *unused)
 #include <libc-start.h>
 #include <dl-exec-post.h>
 
+#ifndef LIBC_START_STATIC_PIE_RELOCATE
+# define LIBC_START_STATIC_PIE_RELOCATE() _dl_relocate_static_pie ()
+#endif
+
 STATIC int LIBC_START_MAIN (int (*main) (int, char **, char **
 					 MAIN_AUXVEC_DECL),
 			    int argc,
@@ -272,12 +276,11 @@ LIBC_START_MAIN (int (*main) (int, char **, char ** MAIN_AUXVEC_DECL),
      any code outside of libc startup runs.  */
   __tunable_seal_strings ();
 
-  /* Do static-pie self relocation for the non-IRELATIVE part after tunables
-     and cpu features are set up.  IFUNC entries are deferred until after the
-     TCB and the stack-protector canary are usable, so that an instrumented
-     resolver does not fault.  Before this point relocations must be
-     avoided.  */
-  _dl_relocate_static_pie ();
+  /* Unless startup has already relocated the executable, apply the
+     non-IRELATIVE relocations after tunables and CPU features are set up.
+     IFUNC entries are deferred until after the TCB and the stack-protector
+     canary are usable, so that an instrumented resolver does not fault.  */
+  LIBC_START_STATIC_PIE_RELOCATE ();
 
   /* Set up the TCB so that the IFUNC pass below can fire resolvers
      compiled with stack protection, and so that resolvers reading TLS
@@ -308,7 +311,7 @@ LIBC_START_MAIN (int (*main) (int, char **, char ** MAIN_AUXVEC_DECL),
   /* Now that the TCB, canary, and pointer guard are in place, run the
      deferred IFUNC relocations.  For non-PIE static binaries this is
      ARCH_SETUP_IREL (apply_irel); for static-pie it is the IRELATIVE
-     phase of _dl_relocate_static_pie above.  */
+     phase of static PIE self relocation.  */
   _dl_relocate_static_pie_ifunc ();
   ARCH_SETUP_IREL ();
 

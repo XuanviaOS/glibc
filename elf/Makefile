@@ -302,9 +302,9 @@ tests-static-internal += \
   # tests-static-internal
 endif
 
-CRT-tst-tls1-static-non-pie := $(csu-objpfx)crt1.o
+CRT-tst-tls1-static-non-pie := $(csu-objpfx)$(static-start-installed-name)
 tst-tls1-static-non-pie-no-pie = yes
-CRT-tst-ifunc-resolver-protector-static-non-pie := $(csu-objpfx)crt1.o
+CRT-tst-ifunc-resolver-protector-static-non-pie := $(csu-objpfx)$(static-start-installed-name)
 tst-ifunc-resolver-protector-static-non-pie-no-pie = yes
 
 tests-container := \
