@@ -40,9 +40,6 @@
 
 #else
 #define XSTATE_HELPERS_SUPPORTED 0
-#define MMXSTATE_BUFFER_SIZE 1
-#define XSTATE_BUFFER_SIZE 1
-#define SET_XSTATE(b)
 #endif
 
 #endif /* _TEST_XSTATE_H */

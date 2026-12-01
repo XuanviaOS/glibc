@@ -42,15 +42,20 @@
 
 #include "test-xstate.h"
 
-void handler (int signum, siginfo_t *info, void *context)
+static volatile sig_atomic_t signal_seen;
+
+static void
+handler (int signum)
 {
-  printf ("signal %d setting a different CPU state\n", signum);
+#if XSTATE_HELPERS_SUPPORTED
   char mmxbuf3[MMXSTATE_BUFFER_SIZE];
   char xbuf3[XSTATE_BUFFER_SIZE];
   memset (mmxbuf3, 0x77, MMXSTATE_BUFFER_SIZE);
   memset (xbuf3, 0x77, XSTATE_BUFFER_SIZE);
   SET_MMXSTATE (mmxbuf3);
   SET_XSTATE (xbuf3);
+#endif
+  signal_seen = signum;
 }
 
 static const mach_msg_type_t RetCodeCheck = {
@@ -155,15 +160,11 @@ void* signal_sender (void *arg)
 
 static int do_test (void)
 {
-#if ! XSTATE_HELPERS_SUPPORTED
-  FAIL_UNSUPPORTED ("Test not supported on this arch.");
-#endif
-
   /* Setup signal handling; we need to handle the signal in the main
    * thread, the other ones will explicitely block SIGUSR1. */
   struct sigaction act = { 0 };
   act.sa_flags = SA_RESTART;
-  act.sa_sigaction = &handler;
+  act.sa_handler = handler;
   TEST_COMPARE (sigaction (SIGUSR1, &act, NULL), 0);
 
   mach_port_t fakeio;
@@ -180,6 +181,7 @@ static int do_test (void)
   char *buf;
   mach_msg_type_number_t n;
   TEST_COMPARE (io_read (fakeio, &buf, &n, 1, 2), 0);
+  TEST_COMPARE (signal_seen, SIGUSR1);
 
   xpthread_join (thsender);
   return EXIT_SUCCESS;

@@ -41,6 +41,7 @@
 
 #include "test-xstate.h"
 
+#if XSTATE_HELPERS_SUPPORTED
 static volatile atomic_bool startflag = ATOMIC_VAR_INIT (false);
 static volatile atomic_bool loopflag = ATOMIC_VAR_INIT (true);
 static volatile bool doublesig = false;
@@ -80,10 +81,6 @@ void* signal_sender (void *arg)
 
 static int do_test (void)
 {
-#if ! XSTATE_HELPERS_SUPPORTED
-  FAIL_UNSUPPORTED ("Test not supported on this arch.");
-#endif
-
   struct sigaction act = { 0 };
   act.sa_sigaction = &handler;
   TEST_COMPARE (sigaction (SIGUSR1, &act, NULL), 0);
@@ -132,5 +129,12 @@ static int do_test (void)
 
   return EXIT_SUCCESS;
 }
+#else
+static int
+do_test (void)
+{
+  FAIL_UNSUPPORTED ("This test requires x86 MMX and SSE registers.");
+}
+#endif
 
 #include <support/test-driver.c>
