@@ -342,3 +342,7 @@ endif
 ifeq ($(subdir),io)
 tests-unsupported += test-lfs
 endif
+
+ifeq ($(subdir),signal)
+tests += tst-hurd-pending-siginfo
+endif

@@ -21,8 +21,10 @@
 #include <hurd/signal.h>
 #include <hurd/msg.h>
 #include <hurd/sigpreempt.h>
+#include <hurd/sigstate-private.h>
 #include <assert.h>
 #include <sysdep-cancel.h>
+#include <siginfo-from-detail.h>
 
 int
 __sigtimedwait (const sigset_t *set, siginfo_t *info,
@@ -30,7 +32,7 @@ __sigtimedwait (const sigset_t *set, siginfo_t *info,
 {
   struct hurd_sigstate *ss;
   sigset_t mask, ready, blocked;
-  int signo = 0;
+  volatile int signo = 0;
   struct hurd_signal_preemptor preemptor;
   jmp_buf buf;
   mach_port_t wait;
@@ -52,19 +54,7 @@ __sigtimedwait (const sigset_t *set, siginfo_t *info,
       signo = *sigp;
 
       if (info)
-	{
-	  info->si_signo = signo;
-	  info->si_errno = detail->error;
-	  info->si_code = detail->code;
-
-	  /* XXX */
-	  info->si_pid = -1;
-	  info->si_uid = -1;
-	  info->si_addr = (void *) NULL;
-	  info->si_status = 0;
-	  info->si_band = 0;
-	  info->si_value.sival_int = 0;
-	}
+	hurd_siginfo_from_detail (info, signo, detail, 0);
 
       /* Make sure this is all kosher */
       assert (__sigismember (&mask, signo));
@@ -102,7 +92,10 @@ __sigtimedwait (const sigset_t *set, siginfo_t *info,
       for (signo = 1; signo < NSIG; signo++)
 	if (__sigismember (&ready, signo))
 	  {
-	    __sigdelset (&ready, signo);
+	    struct hurd_signal_detail detail
+	      = _hurd_sigstate_clear_pending (ss, signo);
+	    if (info)
+	      hurd_siginfo_from_detail (info, signo, &detail, 0);
 	    goto all_done;
 	  }
       /* Huh?  Where'd it go? */
@@ -111,6 +104,7 @@ __sigtimedwait (const sigset_t *set, siginfo_t *info,
 
   /* Wait for one of them to show up.  */
 
+  blocked = ss->blocked;
   if (!setjmp (buf))
     {
       /* Make the preemptor */
@@ -125,7 +119,6 @@ __sigtimedwait (const sigset_t *set, siginfo_t *info,
       ss->preemptors = &preemptor;
 
       /* Unblock the expected signals */
-      blocked = ss->blocked;
       ss->blocked &= ~mask;
 
       _hurd_sigstate_unlock (ss);

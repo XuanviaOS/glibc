@@ -31,6 +31,7 @@
 #include <hurd.h>
 #include <hurd/id.h>
 #include <hurd/signal.h>
+#include <hurd/sigstate-private.h>
 
 #include "hurdfault.h"
 #include "hurdmalloc.h"		/* XXX */
@@ -194,8 +195,8 @@ libc_hidden_def (_hurd_sigstate_pending)
 /* Clear a pending signal and return the associated detailed
    signal information. SS must be locked, and must have signal SIGNO
    pending, either directly or through the global sigstate.  */
-static struct hurd_signal_detail
-sigstate_clear_pending (struct hurd_sigstate *ss, int signo)
+struct hurd_signal_detail
+_hurd_sigstate_clear_pending (struct hurd_sigstate *ss, int signo)
 {
   if (_hurd_sigstate_is_global_rcv (ss)
       && __sigismember (&_hurd_global_sigstate->pending, signo))
@@ -1206,7 +1207,7 @@ post_pending (struct hurd_sigstate *ss, sigset_t pending, void (*reply) (void))
   for (signo = 1; signo < NSIG; ++signo)
     if (__sigismember (&pending, signo))
       {
-	detail = sigstate_clear_pending (ss, signo);
+	detail = _hurd_sigstate_clear_pending (ss, signo);
 	_hurd_sigstate_unlock (ss);
 
 	/* Will reacquire the lock, except if the signal is traced.  */
@@ -1410,13 +1411,11 @@ _S_msg_sig_post (mach_port_t me,
 		 mach_port_t refport)
 {
   error_t err;
-  struct hurd_signal_detail d;
+  struct hurd_signal_detail d = { .code = (int) sigcode,
+				  .exc_subcode = (int) sigcode };
 
   if (err = signal_allowed (signo, refport))
     return err;
-
-  d.code = d.exc_subcode = (int) sigcode;
-  d.exc = 0;
 
   /* Post the signal to a global receiver thread (or mark it pending in
      the global sigstate).  This will reply when the signal can be
@@ -1439,13 +1438,10 @@ _S_msg_sig_post_untraced (mach_port_t me,
 			  mach_port_t refport)
 {
   error_t err;
-  struct hurd_signal_detail d;
+  struct hurd_signal_detail d = { .code = sigcode, .exc_subcode = sigcode };
 
   if (err = signal_allowed (signo, refport))
     return err;
-
-  d.code = d.exc_subcode = sigcode;
-  d.exc = 0;
 
   /* Post the signal to the designated signal-receiving thread.  This will
      reply when the signal can be considered delivered.  */
