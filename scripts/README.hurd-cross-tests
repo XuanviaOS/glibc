@@ -1,0 +1,99 @@
+Cross-testing GNU/Hurd ports of glibc
+=====================================
+
+Full configured test suite over SSH
+-----------------------------------
+
+Use a running GNU/Hurd system of the target ABI, not a Linux guest or
+QEMU user-mode emulation.  The target needs noninteractive SSH, a working
+/bin/sh, env and standard tools, a usable /tmp, and the system files,
+translators, and services required by the tests.  Use an unprivileged
+account in a disposable guest.  Share the source and build trees at the
+same absolute paths; the test account must be able to read the source
+and see and write build files as the build proceeds.  A one-time copy of
+the build tree is not a shared filesystem.  Configure a Hurd-compatible
+test C++ compiler and runtime for coverage of the applicable C++ tests.
+
+After configuring and building glibc, verify guest identity and a write
+through the build directory before starting the suite, for example:
+
+    cd "$build"
+    wrapper="$src/scripts/cross-test-ssh.sh"
+    "$wrapper" "$guest" uname -s -m
+    probe=$(mktemp -d "$PWD/.hurd-cross-test.XXXXXX")
+    printf '%s\n' share-check > "$probe/from-host"
+    "$wrapper" "$guest" cp "$probe/from-host" "$probe/from-guest" &&
+      cmp "$probe/from-host" "$probe/from-guest"
+    rm -rf -- "$probe"
+
+Verify that uname reports GNU and the expected CPU, and that cmp
+succeeds.  Then run the complete configured check target on the build
+host (use bash for pipefail):
+
+    set -o pipefail
+    make -C "$build" -j4 check test-wrapper="$wrapper $guest" \
+      2>&1 | tee "$build/check.log"
+
+For the additional extended tests use xcheck instead of check.  The
+build's tests.sum (or xtests.sum) contains the test statuses.  Preserve
+the .test-result and .out files and distinguish FAIL, UNSUPPORTED and
+missing results.  Features such as Linux mount namespaces can be
+unsupported on Hurd; an unsupported test is not a pass.  Do not use
+run-built-tests=no to claim target execution: that mode builds test
+programs and runs build-host checks, not the target programs.  A first-pass
+build failure can prevent check from reaching the target execution pass.
+
+Offline QEMU subset on a bootstrap Hurd image
+---------------------------------------------
+
+If the guest does not have SSH or a shared filesystem, the offline
+runner can run self-contained glibc tests directly inside GNU/Hurd:
+
+    bash "$src/scripts/cross-test-hurd-qemu.sh" \
+      "$arch" "$kernel" "$hurd_stage" "$build" "$runtime" "$HOME/hurd-glibc-tests"
+
+Use a configured and built glibc object directory and the GNU Mach
+kernel from the Hurd boot configuration for the same architecture
+(aarch64, riscv64, loongarch64, or mips64el).  HURD-STAGE is a Hurd
+stage with the core servers, ext2fs.static, and libexec/console-run,
+as for the Hurd boot-core test.  RUNTIME is a staged installation of
+that glibc build (an unstripped make install DESTDIR tree, or a tree
+containing the corresponding soname symlinks under lib and usr/lib).
+The runner checks libc and the loader against the build directory.
+It needs GNU make, QEMU system emulation, cpio, and e2fsprogs on the
+build host.  Use paths without whitespace, as for normal glibc builds.
+
+The runner creates a new writable ext2 image on a VirtIO device and
+starts the tests as children of the guest init process.  It records
+build.log, serial.log and results.txt in a fresh output subdirectory.
+Run bash on the saved reproduce.sh to repeat the same command with the
+same input paths and settings.
+The summary distinguishes PASS, FAIL, UNSUPPORTED, SIGNAL,
+INCOMPLETE (started with no result) and NOTRUN.  A missing or unordered
+guest result stream is an error even if some tests passed.  The default
+list includes thread synchronization, cancellation, TLS, the loader,
+allocation, process waiting, signals, Mach RPC restart and string tests.
+An explicit list of SUBDIR/TEST names after OUTPUT replaces the defaults.
+
+The offline runner executes ELF programs without additional arguments,
+with empty stdin and /tmp as the working directory.  It provides writable
+/tmp and /dev/shm.  For AF_UNIX tests such as htl/tst-cancel4, add matching
+hurd/pflocal, hurd/ifsock and lib/libpipe.so.0.3 to HURD-STAGE alongside
+their other shared library dependencies.  The guest registers pflocal at
+/servers/socket/1 and checks socketpair before running any tests.  Without
+these staged translators the guest has no socket services.  For
+htl/tst-cancel4 the runner also copies htl/Makefile to the working
+directory as the test's input file.  The runner
+does not replay make recipes, host-side checks, per-test environments
+or container tests.  Use the SSH workflow for the full suite.
+GLIBC_QEMU_TIMEOUT controls the wall-clock
+limit in seconds, GLIBC_QEMU_JOBS the build parallelism, and GLIBC_QEMU_CPUS
+the requested QEMU CPUs (one by default).  GLIBC_QEMU_MACH_ARGS appends
+Mach boot arguments after -v.  To exercise pthread tests with an SMP-enabled
+Mach kernel, use GLIBC_QEMU_CPUS=4 and GLIBC_QEMU_MACH_ARGS=mach-smp=default;
+on MIPS Malta also pass mach-cpus=4 in GLIBC_QEMU_MACH_ARGS.  Verify CPU
+startup in serial.log separately: test passes alone do not establish SMP
+startup or execution on each CPU.
+GLIBC_QEMU_CC overrides the configured compiler for building the selected
+programs.  On the scalar RV64 port, use matching scalar libgcc and CRT
+objects as well as -march=rv64gc; the latter alone does not select them.

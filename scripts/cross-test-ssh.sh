@@ -138,7 +138,7 @@ bourne_quote ()
 command="$(bourne_quote "$@")"
 
 # Add command to set the current directory.
-command="cd $(bourne_quote "$PWD")
+command="cd $(bourne_quote "$PWD") || exit
 ${command}"
 
 # Add command to set the timeout factor, if required.

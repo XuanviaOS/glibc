@@ -362,6 +362,13 @@ others-static += test-run-command
 others-noinstall += test-run-command
 LDLIBS-test-run-command = $(libsupport)
 
+ifeq ($(hurd-qemu-test-runner),yes)
+others += hurd-qemu-test-runner
+others-noinstall += hurd-qemu-test-runner
+$(objpfx)hurd-qemu-test-runner: $(common-objpfx)hurd/libhurduser.so \
+                             $(common-objpfx)mach/libmachuser.so
+endif
+
 $(objpfx)test-container : $(libsupport)
 $(objpfx)shell-container : $(libsupport)
 $(objpfx)echo-container : $(libsupport)
