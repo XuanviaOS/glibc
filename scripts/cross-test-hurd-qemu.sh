@@ -46,11 +46,9 @@ if (( $# == 0 )); then
     htl/tst-key1 htl/tst-mutex1 htl/tst-once1 htl/tst-pt-tls1 htl/tst-rwlock1 htl/tst-sem1 \
     elf/tst-dlopen-self elf/tst-tls1 hurd/test-sig-xstate hurd/test-sig-rpc-interrupted \
     malloc/tst-calloc malloc/tst-malloc-thread-exit posix/tst-fork \
-    posix/tst-waitid signal/tst-raise signal/tst-sigaction signal/tst-signal \
+    posix/tst-hurd-waitid-nohang posix/tst-waitid signal/tst-hurd-signal-context \
+    signal/tst-raise signal/tst-sigaction signal/tst-signal \
     string/tst-strlen string/tst-strtok_r
-  case "$arch" in
-    aarch64|riscv64) set -- "$@" signal/tst-hurd-signal-context ;;
-  esac
 fi
 declare -A targets=() selected=()
 for test in "$@"; do
