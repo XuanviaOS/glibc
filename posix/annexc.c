@@ -26,7 +26,7 @@
 
 #define HEADER_MAX          256
 
-static char macrofile[] = "/tmp/annexc.XXXXXX";
+static char *macrofile;
 
 /* <aio.h>.  */
 static const char *const aio_syms[] =
@@ -615,12 +615,12 @@ static struct header
 static const char fmt[] = "\
 echo \"#include <%s>\" |\
 %s -E -dM -D_POSIX_SOURCE %s \
--isystem `%s --print-prog-name=include` - > %s";
+-isystem `%s --print-prog-name=include` - > \"$ANNEXC_MACROFILE\"";
 
 static const char testfmt[] = "\
 echo \"#include <unistd.h>\n#if !defined %s || %s == -1\n#error not defined\n#endif\n\" |\
 %s -E -dM -D_POSIX_SOURCE %s \
--isystem `%s --print-prog-name=include` - 2> /dev/null > %s";
+-isystem `%s --print-prog-name=include` - 2> /dev/null > \"$ANNEXC_MACROFILE\"";
 
 
 /* The compiler we use (given on the command line).  */
@@ -651,6 +651,12 @@ main (int argc, char *argv[])
 
   /* First get list of symbols which are defined by the compiler.  */
   ignore_list = get_null_defines ();
+  if (ignore_list == NULL)
+    {
+      remove (macrofile);
+      free (macrofile);
+      return EXIT_FAILURE;
+    }
 
   fputs ("Tested files:\n", stdout);
 
@@ -658,6 +664,7 @@ main (int argc, char *argv[])
     result |= check_header (&headers[h], ignore_list);
 
   remove (macrofile);
+  free (macrofile);
 
   /* The test suite should return errors but for now this is not
      practical.  Give a warning and ask the user to correct the bugs.  */
@@ -714,6 +721,14 @@ get_null_defines (void)
   FILE *input;
   int first = 1;
 
+  const char *tempdir = getenv ("TMPDIR");
+  if (tempdir == NULL || *tempdir == '\0')
+    tempdir = "/tmp";
+  if (asprintf (&macrofile, "%s/annexc.XXXXXX", tempdir) < 0)
+    {
+      puts ("No more memory.");
+      exit (1);
+    }
   int fd = mkstemp (macrofile);
   if (fd == -1)
     {
@@ -721,9 +736,14 @@ get_null_defines (void)
       exit (1);
     }
   close (fd);
+  if (setenv ("ANNEXC_MACROFILE", macrofile, 1) < 0)
+    {
+      perror ("setenv");
+      return NULL;
+    }
 
   command = malloc (sizeof fmt + sizeof "/dev/null" + 2 * strlen (CC)
-		    + strlen (INC) + strlen (macrofile));
+		    + strlen (INC));
 
   if (command == NULL)
     {
@@ -731,14 +751,15 @@ get_null_defines (void)
       exit (1);
     }
 
-  sprintf (command, fmt, "/dev/null", CC, INC, CC, macrofile);
+  sprintf (command, fmt, "/dev/null", CC, INC, CC);
 
-  if (xsystem (command))
+  int status = xsystem (command);
+  free (command);
+  if (status)
     {
       puts ("system() returned nonzero");
       return NULL;
     }
-  free (command);
   input = fopen (macrofile, "r");
 
   if (input == NULL)
@@ -801,8 +822,7 @@ static int
 check_header (const struct header *header, const char **except)
 {
   char line[BUFSIZ], command[sizeof fmt + strlen (header->name)
-			     + 2 * strlen (CC)
-			     + strlen (INC) + strlen (macrofile)];
+			     + 2 * strlen (CC) + strlen (INC)];
   FILE *input;
   int result = 0;
   int found[header->nsyms];
@@ -811,13 +831,12 @@ check_header (const struct header *header, const char **except)
   memset (found, '\0', header->nsyms * sizeof (int));
 
   printf ("=== %s ===\n", header->name);
-  sprintf (command, fmt, header->name, CC, INC, CC, macrofile);
+  sprintf (command, fmt, header->name, CC, INC, CC);
 
   /* First see whether this subset is supported at all.  */
   if (header->subset != NULL)
     {
-      sprintf (line, testfmt, header->subset, header->subset, CC, INC, CC,
-	       macrofile);
+      sprintf (line, testfmt, header->subset, header->subset, CC, INC, CC);
       if (xsystem (line))
 	{
 	  printf ("!! not available\n");

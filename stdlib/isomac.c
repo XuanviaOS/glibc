@@ -74,7 +74,7 @@
 
 #define HEADER_MAX          256
 
-static char macrofile[] = "/tmp/isomac.XXXXXX";
+static char *macrofile;
 
 /* ISO C header names including Amendment 1 (without ".h" suffix).  */
 static char *header[] =
@@ -176,7 +176,7 @@ static const char fmt[] = "\
 echo \"#include <%s>\" |\
 %s -E -dM -ansi -pedantic %s -D_LIBC -D_ISOMAC \
 -DIN_MODULE=MODULE_extramodules -I. \
--isystem `%s --print-prog-name=include` - 2> /dev/null > %s";
+-isystem `%s --print-prog-name=include` - 2> /dev/null > \"$ISOMAC_MACROFILE\"";
 
 
 /* The compiler we use (given on the command line).  */
@@ -206,6 +206,12 @@ main (int argc, char *argv[])
 
   /* First get list of symbols which are defined by the compiler.  */
   ignore_list = get_null_defines ();
+  if (ignore_list == NULL)
+    {
+      remove (macrofile);
+      free (macrofile);
+      return EXIT_FAILURE;
+    }
 
   fputs ("Tested files:\n", stdout);
 
@@ -217,6 +223,7 @@ main (int argc, char *argv[])
     }
 
   remove (macrofile);
+  free (macrofile);
 
   /* The test suite should return errors but for now this is not
      practical.  Give a warning and ask the user to correct the bugs.  */
@@ -248,6 +255,14 @@ get_null_defines (void)
   FILE *input;
   int first = 1;
 
+  const char *tempdir = getenv ("TMPDIR");
+  if (tempdir == NULL || *tempdir == '\0')
+    tempdir = "/tmp";
+  if (asprintf (&macrofile, "%s/isomac.XXXXXX", tempdir) < 0)
+    {
+      puts ("No more memory.");
+      exit (1);
+    }
   int fd = mkstemp (macrofile);
   if (fd == -1)
     {
@@ -255,9 +270,14 @@ get_null_defines (void)
       exit (1);
     }
   close (fd);
+  if (setenv ("ISOMAC_MACROFILE", macrofile, 1) < 0)
+    {
+      perror ("setenv");
+      return NULL;
+    }
 
   command = malloc (sizeof fmt + sizeof "/dev/null" + 2 * strlen (CC)
-		    + strlen (INC) + strlen (macrofile));
+		    + strlen (INC));
 
   if (command == NULL)
     {
@@ -265,7 +285,7 @@ get_null_defines (void)
       exit (1);
     }
 
-  sprintf (command, fmt, "/dev/null", CC, INC, CC, macrofile);
+  sprintf (command, fmt, "/dev/null", CC, INC, CC);
 
   if (system (command))
     {
@@ -348,7 +368,7 @@ check_header (const char *file_name, const char **except)
   int result = 0;
 
   command = malloc (sizeof fmt + strlen (file_name) + 2 * strlen (CC)
-		    + strlen (INC) + strlen (macrofile));
+		    + strlen (INC));
 
   if (command == NULL)
     {
@@ -357,7 +377,7 @@ check_header (const char *file_name, const char **except)
     }
 
   puts (file_name);
-  sprintf (command, fmt, file_name, CC, INC, CC, macrofile);
+  sprintf (command, fmt, file_name, CC, INC, CC);
 
   if (system (command))
     {
