@@ -21,7 +21,12 @@ jobs=${GLIBC_QEMU_JOBS:-2}
 timeout=${GLIBC_QEMU_TIMEOUT:-180}
 cpus=${GLIBC_QEMU_CPUS:-1}
 mach_args=${GLIBC_QEMU_MACH_ARGS:-}
+keep_artifacts=${GLIBC_QEMU_KEEP_ARTIFACTS:-0}
 [[ $jobs =~ ^[1-9][0-9]*$ && $timeout =~ ^[1-9][0-9]*$ && $cpus =~ ^[1-9][0-9]*$ ]]
+if [[ $keep_artifacts != 0 && $keep_artifacts != 1 ]]; then
+  printf 'GLIBC_QEMU_KEEP_ARTIFACTS must be 0 or 1.\n' >&2
+  exit 2
+fi
 
 memory=768M
 console=(-display none -serial stdio)
@@ -47,7 +52,7 @@ if (( $# == 0 )); then
     elf/tst-dlopen-self elf/tst-tls1 hurd/test-sig-xstate hurd/test-sig-rpc-interrupted \
     malloc/tst-calloc malloc/tst-malloc-thread-exit posix/tst-fork \
     posix/tst-hurd-waitid-nohang posix/tst-waitid signal/tst-hurd-signal-context \
-    signal/tst-raise signal/tst-sigaction signal/tst-signal \
+    signal/tst-hurd-sigchld signal/tst-raise signal/tst-sigaction signal/tst-signal \
     string/tst-strlen string/tst-strtok_r
 fi
 declare -A targets=() selected=()
@@ -68,11 +73,34 @@ if ! awk -v arch="$arch" '$1 == "config-machine" && $3 == arch { found=1 }
 fi
 
 work=$(mktemp -d "$output/glibc-$arch.XXXXXX")
+qemu=
+stop_qemu () {
+  if [[ -n $qemu ]]; then
+    kill "$qemu" 2>/dev/null || :
+    wait "$qemu" 2>/dev/null || :
+    qemu=
+  fi
+}
+cleanup () {
+  local status=$?
+  stop_qemu
+  if [[ $keep_artifacts == 0 ]]; then
+    rm -rf -- "$work/root" "$work/modules" "$work/root.ext2" "$work/boot.cpio" || {
+      printf 'Could not remove temporary guest artifacts from %s\n' "$work" >&2
+      if (( status == 0 )); then status=1; fi
+    }
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 printf 'Partial glibc QEMU run: %s\n' "$work"
 {
   printf 'GLIBC_QEMU_JOBS=%q GLIBC_QEMU_TIMEOUT=%q GLIBC_QEMU_CPUS=%q GLIBC_QEMU_CC=%q' \
     "$jobs" "$timeout" "$cpus" "${GLIBC_QEMU_CC:-}"
-  printf ' GLIBC_QEMU_MACH_ARGS=%q' "$mach_args"
+  printf ' GLIBC_QEMU_MACH_ARGS=%q GLIBC_QEMU_KEEP_ARTIFACTS=%q' \
+    "$mach_args" "$keep_artifacts"
   printf ' %q' bash "$src/scripts/cross-test-hurd-qemu.sh" \
     "$arch" "$kernel" "$stage" "$build" "$runtime" "$output" "$@"
   printf '\n'
@@ -91,8 +119,9 @@ if ! (
   exit 1
 fi
 if ! cmp -s "$build/elf/ld.so" "$runtime/lib/$loader" \
-  || ! cmp -s "$build/libc.so" "$runtime/lib/libc.so.0.3"; then
-  printf 'Staged loader or libc does not match the test build.\n' >&2
+  || ! cmp -s "$build/libc.so" "$runtime/lib/libc.so.0.3" \
+  || ! cmp -s "$build/hurd/libhurduser.so.0.3" "$runtime/lib/libhurduser.so.0.3"; then
+  printf 'Staged loader, libc or libhurduser does not match the test build.\n' >&2
   exit 2
 fi
 
@@ -130,7 +159,8 @@ done
 if [[ -n ${selected[htl/tst-cancel4]:-} ]]; then
   install -m 644 "$src/htl/Makefile" "$root/tmp/Makefile"
 fi
-printf '%s\n' "$@" > "$root/glibc-tests/manifest"
+printf '%s\n' "$@" > "$work/manifest"
+install -m 644 "$work/manifest" "$root/glibc-tests/manifest"
 
 image=$work/root.ext2
 size=$(du -sm "$root" | cut -f1)
@@ -154,21 +184,20 @@ log=$work/serial.log
   -drive "if=none,id=root,format=raw,file=${image//,/,,}" "${device[@]}" \
   </dev/null > "$log" 2>&1 &
 qemu=$!
-cleanup () { kill "$qemu" 2>/dev/null || :; wait "$qemu" 2>/dev/null || :; }
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
 deadline=$((SECONDS + timeout))
 until grep -Fqx 'GLIBC-QEMU DONE' <(tr -d '\r' < "$log"); do
   if (( SECONDS >= deadline )) || ! kill -0 "$qemu" 2>/dev/null; then break; fi
   sleep 1
 done
-cleanup
-trap - EXIT
+stop_qemu
 
-tr -d '\r' < "$log" | awk '
+tr -d '\r' < "$log" | awk -v expected_cpus="$cpus" '
   NR == FNR { names[++count] = $0; next }
-  /^GLIBC-QEMU READY$/ { ready++ }
+  /^GLIBC-QEMU CPUS [1-9][0-9]*$/ {
+    if (++cpu_reports != 1 || ready || done) invalid = 1
+    online_cpus = $3 + 0
+  }
+  /^GLIBC-QEMU READY$/ { if (cpu_reports != 1) invalid = 1; ready++ }
   /^GLIBC-QEMU RUN / {
     if (ready != 1 || done || $3 != names[++started] || started != finished + 1)
       invalid = 1
@@ -189,7 +218,13 @@ tr -d '\r' < "$log" | awk '
       print result ": " name
       if (result != "PASS" && result != "UNSUPPORTED") failed = 1
     }
-    if (invalid || ready != 1 || done != 1)
+    if (invalid || cpu_reports != 1 || ready != 1 || done != 1)
       print "ERROR: guest did not produce a complete, ordered result stream"
-    exit (failed || invalid || ready != 1 || done != 1)
-  }' "$root/glibc-tests/manifest" - | tee "$work/results.txt"
+    if (cpu_reports == 1) {
+      print "Mach online CPUs: " online_cpus
+      if (online_cpus != expected_cpus)
+        printf "ERROR: requested %d CPUs but Mach brought %d online\n", expected_cpus, online_cpus
+    }
+    exit (failed || invalid || cpu_reports != 1 || ready != 1 || done != 1 ||
+          online_cpus != expected_cpus)
+  }' "$work/manifest" - | tee "$work/results.txt"

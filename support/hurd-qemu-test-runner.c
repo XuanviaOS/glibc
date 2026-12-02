@@ -3,12 +3,33 @@
 #include <fcntl.h>
 #include <hurd.h>
 #include <hurd/fs.h>
+#include <mach/host_info.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+static void
+report_online_cpus (void)
+{
+  host_t host = mach_host_self ();
+  host_basic_info_data_t basic;
+  mach_msg_type_number_t count = HOST_BASIC_INFO_COUNT;
+  error_t err = host_info (host, HOST_BASIC_INFO, (host_info_t) &basic, &count);
+  if (err || count != HOST_BASIC_INFO_COUNT || basic.avail_cpus <= 0)
+    error (1, err, "read Mach available CPUs");
+
+  host_info_data_t slots;
+  count = HOST_INFO_MAX;
+  err = host_info (host, HOST_PROCESSOR_SLOTS, slots, &count);
+  mach_port_deallocate (mach_task_self (), host);
+  if (err || count > HOST_INFO_MAX
+      || count != (mach_msg_type_number_t) basic.avail_cpus)
+    error (1, err, "Mach available CPUs and online slots disagree");
+  printf ("GLIBC-QEMU CPUS %u\n", count);
+}
 
 static void
 setup_local_sockets (void)
@@ -71,6 +92,7 @@ int
 main (void)
 {
   setvbuf (stdout, NULL, _IOLBF, 0);
+  report_online_cpus ();
   if (chdir ("/tmp") < 0 || setenv ("TMPDIR", "/tmp", 1) < 0
       || setenv ("LC_ALL", "C", 1) < 0)
     error (1, errno, "prepare test environment");
