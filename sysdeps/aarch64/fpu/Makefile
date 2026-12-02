@@ -44,6 +44,11 @@ float-sve-funcs = $(libmvec-supported-funcs)
 double-sve-funcs = $(libmvec-supported-funcs)
 mathvec-types = float double
 mathvec-subdirs = advsimd sve
+mathvec-runtime-subdirs = $(mathvec-subdirs)
+
+ifneq (,$(filter sysdeps/mach/hurd,$(config-sysdirs)))
+mathvec-runtime-subdirs = advsimd
+endif
 
 # Archive members do not retain their directories, so use distinct basenames
 # for AdvSIMD and SVE objects.
@@ -88,7 +93,7 @@ endef
 
 ifeq ($(build-mathvec),yes)
 bench-libmvec = $(foreach type,$(mathvec-types),\
-                 $(foreach dir,$(mathvec-subdirs),\
+                 $(foreach dir,$(mathvec-runtime-subdirs),\
                  $(call bench-libmvec-for,$(type),$(dir))))
 endif
 
@@ -98,7 +103,7 @@ $(objpfx)bench-$(1)-$(2)-%.c:
 endef
 
 $(foreach type,$(mathvec-types),\
-  $(foreach dir,$(mathvec-subdirs),\
+  $(foreach dir,$(mathvec-runtime-subdirs),\
     $(eval $(call bench-libmvec-rule,$(type),$(dir)))))
 
 ifeq (${STATIC-BENCHTESTS},yes)
@@ -111,7 +116,7 @@ $(addprefix $(objpfx)bench-,$(bench-libmvec)): $(libmvec-benchtests)
 
 ifeq ($(build-mathvec),yes)
 libmvec-tests += $(foreach type,$(mathvec-types),\
-                  $(foreach dir,$(mathvec-subdirs),$(type)-$(dir)))
+                  $(foreach dir,$(mathvec-runtime-subdirs),$(type)-$(dir)))
 endif
 
 define sve-bench-cflags-template

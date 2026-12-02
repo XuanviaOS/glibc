@@ -1,0 +1,34 @@
+# See scripts/check-localplt.awk for how this file is processed.
+# Preserve interposition of the malloc family.
+libc.so: calloc
+libc.so: free
+libc.so: malloc
+libc.so: realloc
+# GCC's libgcc can use __getauxval to select LSE atomics.
+libc.so: __getauxval ?
+# libc uses these Hurd interfaces for thread startup, cancellation and RPCs.
+libc.so: __pthread_kill ?
+libc.so: __pthread_disable_asynccancel ?
+libc.so: __pthread_enable_asynccancel ?
+libc.so: __pthread_initialize_minimal ?
+libc.so: _hurd_ports_use ?
+libc.so: __libc_lseek64 ?
+# The dynamic linker uses its own definitions until libc is loaded.
+ld.so: __open_nocancel
+ld.so: __close_nocancel
+ld.so: __read_nocancel
+ld.so: __pread64
+ld.so: __pread64_nocancel
+ld.so: __write_nocancel
+ld.so: __writev
+ld.so: __libc_lseek64
+ld.so: __mmap
+ld.so: __fstat64
+ld.so: __stat64
+ld.so: __access
+ld.so: __getpid
+ld.so: __getcwd
+ld.so: abort
+ld.so: _hurd_intr_rpc_mach_msg
+ld.so: __errno_location
+ld.so: _dl_init_first

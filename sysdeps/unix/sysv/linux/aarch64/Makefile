@@ -29,6 +29,7 @@ tst-cpu-tunable-static-pie-TUNABLES = glibc.cpu.hwcaps=-midr,-sve,-mops
 endif
 
 tests-internal += \
+  tst-ifunc-arg-4 \
   tst-mtemode-tunable \
   # tests-internal
 

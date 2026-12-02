@@ -50,7 +50,6 @@ tests-internal += \
   tst-ifunc-arg-1 \
   tst-ifunc-arg-2 \
   tst-ifunc-arg-3 \
-  tst-ifunc-arg-4 \
   # tests-internal
 
 CFLAGS-tst-tunables-seal.c += -DTST_SEAL_TUNABLE_NAME=hwcaps
