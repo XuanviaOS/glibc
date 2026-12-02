@@ -10,12 +10,28 @@ QEMU user-mode emulation.  The target needs noninteractive SSH, a working
 translators, and services required by the tests.  Use an unprivileged
 account in a disposable guest.  Share the source and build trees at the
 same absolute paths; the test account must be able to read the source
-and see and write build files as the build proceeds.  A one-time copy of
-the build tree is not a shared filesystem.  Configure a Hurd-compatible
+and see and write build files as the build proceeds.  Run the driver as an
+unprivileged build user whose numeric UID matches the guest user on the
+shared filesystem, including for private test directories.  A one-time
+copy of the build tree is not a shared filesystem.  Configure a Hurd-compatible
 test C++ compiler and runtime for coverage of the applicable C++ tests.
 
 After configuring and building glibc, verify guest identity and a write
-through the build directory before starting the suite, for example:
+through the build directory before starting the suite. The driver performs
+these checks and runs the full configured suite noninteractively:
+
+    bash "$src/scripts/check-hurd-full.sh" "$build" "$guest" \
+      "$expected_uname_machine" "$HOME/hurd-glibc-check.log"
+
+Set GLIBC_HURD_CHECK_JOBS to override the default of four build jobs.
+Use a fresh log path; the driver rejects a missing or stale tests.sum.
+Use a dedicated build directory without existing test results to execute
+every test from scratch.  GNU make can reuse up-to-date results in an
+incremental run.
+On AArch64 Hurd, the vector math tests cover AdvSIMD; the SVE tests and
+benchmarks require OS support for SVE and are not scheduled.  The IFUNC
+test specific to Linux's HWCAP2_POE remains in the Linux suite.
+To run the preflight manually instead:
 
     cd "$build"
     wrapper="$src/scripts/cross-test-ssh.sh"
@@ -91,9 +107,15 @@ limit in seconds, GLIBC_QEMU_JOBS the build parallelism, and GLIBC_QEMU_CPUS
 the requested QEMU CPUs (one by default).  GLIBC_QEMU_MACH_ARGS appends
 Mach boot arguments after -v.  To exercise pthread tests with an SMP-enabled
 Mach kernel, use GLIBC_QEMU_CPUS=4 and GLIBC_QEMU_MACH_ARGS=mach-smp=default;
-on MIPS Malta also pass mach-cpus=4 in GLIBC_QEMU_MACH_ARGS.  Verify CPU
-startup in serial.log separately: test passes alone do not establish SMP
-startup or execution on each CPU.
+on MIPS Malta also pass mach-cpus=4 in GLIBC_QEMU_MACH_ARGS.  To compare
+separate processor sets on Malta, pass mach-cpus=4 without mach-smp=default.
+A pass with separate sets does not validate the shared default set.
+The runner checks that Mach reports the requested number of CPUs online.
+Use the Hurd boot-device probe to verify execution on each CPU.
+The runner keeps its logs, test manifest and reproduction command, but
+removes the generated guest image, boot archive and staging trees on exit.
+Set GLIBC_QEMU_KEEP_ARTIFACTS=1 to keep them for guest debugging, including
+after a failed run.
 GLIBC_QEMU_CC overrides the configured compiler for building the selected
 programs.  On the scalar RV64 port, use matching scalar libgcc and CRT
 objects as well as -march=rv64gc; the latter alone does not select them.
