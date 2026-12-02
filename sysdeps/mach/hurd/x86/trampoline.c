@@ -37,6 +37,14 @@ static void fill_siginfo (siginfo_t *si, int signo,
 			  const struct hurd_signal_detail *detail,
 			  const struct machine_thread_all_state *state)
 {
+  if (signo == SIGCHLD && detail->exc == 0 && detail->exc_code > 0)
+    {
+      *si = (siginfo_t) { .si_signo = signo, .si_errno = detail->error,
+			 .si_code = detail->code, .si_pid = detail->exc_code,
+			 .si_status = detail->exc_subcode };
+      return;
+    }
+
   si->si_signo = signo;
   si->si_errno = detail->error;
   si->si_code = detail->code;

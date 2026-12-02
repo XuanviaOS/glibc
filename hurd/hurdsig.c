@@ -233,6 +233,7 @@ _hurd_sigstate_actions (struct hurd_sigstate *ss)
 #include <thread_state.h>
 #include <hurd/msg_server.h>
 #include <hurd/msg_reply.h>	/* For __msg_sig_post_reply.  */
+#include <hurd/version.h>
 #include <hurd/interrupt.h>
 #include <unistd.h>
 
@@ -1426,6 +1427,27 @@ _S_msg_sig_post (mach_port_t me,
 
   return MIG_NO_REPLY;		/* Already replied.  */
 }
+
+#if HURD_INTERFACE_VERSION >= 20261202
+kern_return_t
+_S_msg_sig_post_chld (mach_port_t me, int signo, natural_t sigcode,
+		      mach_port_t refport, pid_t child, int status)
+{
+  if (signo != SIGCHLD || child <= 0)
+    return EINVAL;
+
+  error_t err = signal_allowed (signo, refport);
+  if (err)
+    return err;
+
+  struct hurd_signal_detail detail = { .code = (int) sigcode,
+				       .exc_code = child,
+				       .exc_subcode = status };
+  _hurd_internal_post_signal (_hurd_global_sigstate, signo, &detail,
+			      MACH_PORT_NULL, 0, 0);
+  return 0;
+}
+#endif
 
 /* Implement the sig_post_untraced RPC from <hurd/msg.defs>;
    sent when the debugger wants us to really get a signal

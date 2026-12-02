@@ -20,6 +20,7 @@
 #include <hurd.h>
 #include <hurd/signal.h>
 #include <hurd/threadvar.h>
+#include <proc-setmsgport.h>
 #include <setjmp.h>
 #include <thread_state.h>
 #include <sysdep.h>		/* For stack growth direction.  */
@@ -237,7 +238,7 @@ retry:
 			 for it.  Now, while we happen to have a send right
 			 for it, give it to the proc server.  */
 		      mach_port_t old;
-		      if (err = __proc_setmsgport (newproc, port, &old))
+		      if (err = hurd_set_msgport (newproc, port, &old))
 			LOSE;
 		      if (old != MACH_PORT_NULL)
 			/* XXX what to do here? */

@@ -11,7 +11,12 @@ hurd_siginfo_from_detail (siginfo_t *info, int signo,
 {
   *info = (siginfo_t) { .si_signo = signo, .si_code = detail->code,
 		       .si_errno = detail->error };
-  if (detail->exc == EXC_BAD_ACCESS && (signo == SIGBUS || signo == SIGSEGV))
+  if (signo == SIGCHLD && detail->exc == 0 && detail->exc_code > 0)
+    {
+      info->si_pid = detail->exc_code;
+      info->si_status = detail->exc_subcode;
+    }
+  else if (detail->exc == EXC_BAD_ACCESS && (signo == SIGBUS || signo == SIGSEGV))
     info->si_addr = (void *) (uintptr_t) detail->exc_subcode;
   else if (detail->exc != 0)
     {

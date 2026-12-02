@@ -22,6 +22,7 @@
 #include <hurd.h>
 #include <hurd/port.h>
 #include <ldsodefs.h>
+#include <proc-setmsgport.h>
 #include "set-hooks.h"
 #include "hurdmalloc.h"		/* XXX */
 
@@ -164,7 +165,7 @@ void
 _hurd_new_proc_init (char **argv,
 		     const int *intarray, size_t intarraysize)
 {
-  mach_port_t oldmsg;
+  mach_port_t oldmsg = MACH_PORT_NULL;
   struct hurd_userlink ulink;
   process_t procserver;
 
@@ -177,7 +178,7 @@ _hurd_new_proc_init (char **argv,
   procserver = _hurd_port_get (&_hurd_ports[INIT_PORT_PROC], &ulink);
 
   /* Give the proc server our message port.  */
-  __proc_setmsgport (procserver, _hurd_msgport, &oldmsg);
+  hurd_set_msgport (procserver, _hurd_msgport, &oldmsg);
   if (oldmsg != MACH_PORT_NULL)
     /* Deallocate the old msg port we replaced.  */
     __mach_port_deallocate (__mach_task_self (), oldmsg);
@@ -220,7 +221,7 @@ _hurd_setproc (process_t procserver)
   mach_port_t oldmsg;
 
   /* Give the proc server our message port.  */
-  if (err = __proc_setmsgport (procserver, _hurd_msgport, &oldmsg))
+  if (err = hurd_set_msgport (procserver, _hurd_msgport, &oldmsg))
     return err;
   if (oldmsg != MACH_PORT_NULL)
     /* Deallocate the old msg port we replaced.  */

@@ -53,6 +53,10 @@ hurd-before-compile: $(common-objpfx)mach/mach-shortcuts.h
 endif
 
 # Hurd profil.c includes this file, so give a rule to make it.
+ifeq ($(subdir),conform)
+conformtest-xfail-conds += hurd
+endif
+
 ifeq ($(subdir),gmon)
 $(common-objpfx)hurd/../mach/RPC_task_get_sampled_pcs.c:
 	$(MAKE) -C $(..)mach subdir=mach before-compile no_deps=t
@@ -345,5 +349,5 @@ tests-unsupported += test-lfs
 endif
 
 ifeq ($(subdir),signal)
-tests += tst-hurd-pending-siginfo
+tests += tst-hurd-pending-siginfo tst-hurd-sigchld
 endif

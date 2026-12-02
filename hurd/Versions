@@ -146,6 +146,7 @@ libc {
 
   GLIBC_PRIVATE {
     # Used by other libs.
+    _S_msg_sig_post_chld;
     __lll_abstimed_wait; __lll_abstimed_wait_intr; __lll_abstimed_xwait;
     __lll_abstimed_lock; __lll_robust_lock;
     __lll_robust_abstimed_lock; __lll_robust_trylock;
