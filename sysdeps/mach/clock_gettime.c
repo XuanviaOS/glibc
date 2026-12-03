@@ -77,12 +77,13 @@ __clock_gettime (clockid_t clock_id, struct timespec *ts)
 	    return 0;
 	  }
 #endif
-	/* __host_get_time can only fail if passed an invalid host_t.
-	   __mach_host_self could theoretically fail (producing an
-	   invalid host_t) due to resource exhaustion, but we assume
-	   this will never happen.  */
 	time_value_t tv;
-	__host_get_time (__mach_host_self (), &tv);
+	err = __host_get_time (__mach_host_self (), &tv);
+	if (err)
+	  {
+	    __set_errno (err);
+	    return -1;
+	  }
 	TIME_VALUE_TO_TIMESPEC (&tv, ts);
 	return 0;
       }
